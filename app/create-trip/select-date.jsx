@@ -11,9 +11,13 @@ export default function SelectDate() {
   const router = useRouter();
   const { tripData, setTripData } = useContext(CreateTripContext);
   
-  const [selectedStartDate, setSelectedStartDate] = useState(null);
-  const [selectedEndDate, setSelectedEndDate] = useState(null);
-  const [selectedDuration, setSelectedDuration] = useState(null);
+  const [selectedStartDate, setSelectedStartDate] = useState(
+    tripData?.startDate ? (tripData.startDate instanceof Date ? tripData.startDate : new Date(tripData.startDate)) : null
+  );
+  const [selectedEndDate, setSelectedEndDate] = useState(
+    tripData?.endDate ? (tripData.endDate instanceof Date ? tripData.endDate : new Date(tripData.endDate)) : null
+  );
+  const [selectedDuration, setSelectedDuration] = useState(tripData?.duration || null);
   const [showStartDatePicker, setShowStartDatePicker] = useState(false);
   const [showEndDatePicker, setShowEndDatePicker] = useState(false);
 
@@ -37,7 +41,7 @@ export default function SelectDate() {
         </TouchableOpacity>
       ),
     });
-  }, []);
+  }, [navigation, router]);
 
   // Tarih formatı
   const formatDate = (date) => {
@@ -103,10 +107,8 @@ export default function SelectDate() {
     
     setTripData(updatedTripData);
     
-    // Sonraki sayfaya geç (şimdilik placeholder)
-    Alert.alert('Başarılı', 'Tarih bilgileri kaydedildi!', [
-      { text: 'Tamam', onPress: () => router.push('/create-trip/trip-details') }
-    ]);
+    // Budget seçim sayfasına geç
+    router.push('/create-trip/select-budget');
   };
 
   return (

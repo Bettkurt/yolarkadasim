@@ -15,7 +15,7 @@ export default function SignUp() {
     navigation.setOptions({
       headerShown:false
     })
-  },[]);
+  },[navigation]);
 
   const OnCreateAccount=()=>{
    

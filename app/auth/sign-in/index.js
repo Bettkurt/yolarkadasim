@@ -17,11 +17,11 @@ export default function SignIn() {
    navigation.setOptions({
     headerShown:false
    })
-  },[])
+  },[navigation])
 
   const onSignIn=()=>{
 
-   if(!email&&!password)
+   if(!email || !password)
     {
       ToastAndroid.show('Please enter Email & Password',ToastAndroid.LONG);
       return;
@@ -39,7 +39,7 @@ export default function SignIn() {
     const errorCode = error.code;
     const errorMessage = error.message;
     console.log(errorMessage,errorCode)
-    if(errorCode=='auth/invalid-credential')
+    if(errorCode==='auth/invalid-credential')
     {
       
       ToastAndroid.show("Invalid credentials",ToastAndroid.LONG)
@@ -62,7 +62,7 @@ export default function SignIn() {
         fontFamily:'outfit-bold',
         fontSize:30,
         marginTop:30
-      }} >Let's Sign You In</Text>
+      }} >Let&apos;s Sign You In</Text>
         <Text style={{
         fontFamily:'outfit',
         fontSize:30,
@@ -74,7 +74,7 @@ export default function SignIn() {
         fontSize:30,
         color:Colors.GRAY,
         marginTop:10
-      }} >You've been missed!</Text>
+      }} >You&apos;ve been missed!</Text>
 {/* Email*/}
   <View style={{
     marginTop:50

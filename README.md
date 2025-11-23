@@ -5,7 +5,7 @@ Modern ve kullanıcı dostu bir seyahat planlama uygulaması. AI destekli öneri
 ## 🚀 Özellikler
 
 - **AI Destekli Seyahat Planlama**: Yapay zeka ile kişiselleştirilmiş seyahat önerileri
-- **Google Places Entegrasyonu**: Gerçek zamanlı yer arama ve detayları
+- **OpenStreetMap Entegrasyonu**: Ücretsiz ve açık kaynak yer arama ve detayları
 - **Firebase Authentication**: Güvenli kullanıcı girişi ve kayıt
 - **Modern UI/UX**: React Native ve Expo ile geliştirilmiş responsive tasarım
 - **Çoklu Platform Desteği**: iOS, Android ve Web
@@ -15,7 +15,7 @@ Modern ve kullanıcı dostu bir seyahat planlama uygulaması. AI destekli öneri
 - **React Native** - Mobil uygulama geliştirme
 - **Expo** - Geliştirme ve dağıtım platformu
 - **Firebase** - Backend servisleri ve authentication
-- **Google Places API** - Yer arama ve detayları
+- **OpenStreetMap Nominatim API** - Yer arama ve detayları
 - **TypeScript** - Tip güvenliği
 - **Expo Router** - Navigasyon
 
@@ -33,7 +33,7 @@ Modern ve kullanıcı dostu bir seyahat planlama uygulaması. AI destekli öneri
    ```
 
 3. **Environment variables ayarlayın**
-   `.env` dosyası oluşturun ve Firebase ve Google Maps API anahtarlarınızı ekleyin:
+   `.env` dosyası oluşturun ve Firebase ve Google Gemini API anahtarlarınızı ekleyin:
    ```
    EXPO_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key
    EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
@@ -42,8 +42,12 @@ Modern ve kullanıcı dostu bir seyahat planlama uygulaması. AI destekli öneri
    EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
    EXPO_PUBLIC_FIREBASE_APP_ID=your_app_id
    EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID=your_measurement_id
-   EXPO_PUBLIC_GOOGLE_MAP_KEY=your_google_maps_api_key
+   EXPO_PUBLIC_GEMINI_API_KEY=your_google_gemini_api_key
    ```
+   
+   **Notlar**: 
+   - OpenStreetMap Nominatim API ücretsizdir ve API anahtarı gerektirmez. Ancak kullanım limitleri için lütfen [Nominatim Kullanım Politikası](https://operations.osmfoundation.org/policies/nominatim/)'nı okuyun.
+   - Google Gemini API anahtarı için [Google AI Studio](https://makersuite.google.com/app/apikey) adresinden ücretsiz API anahtarı alabilirsiniz.
 
 4. **Uygulamayı başlatın**
    ```bash
@@ -76,7 +80,7 @@ yolarkadasim/
 
 - Firebase API anahtarları environment variables ile korunur
 - Kullanıcı verileri Firebase Authentication ile güvenli şekilde yönetilir
-- Google Places API kullanımı için gerekli izinler yapılandırılmıştır
+- OpenStreetMap Nominatim API kullanımı için User-Agent header'ı yapılandırılmıştır
 
 ## 📄 Lisans
 

@@ -1,12 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation, useRouter } from 'expo-router';
 import { useContext, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, ImageBackground, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '../../constants/Colors';
 import { CreateTripContext } from './../../context/CreateTripContext';
 export default function SearchPlace() {
   const navigation = useNavigation();
   const {tripData,setTripData}=useContext(CreateTripContext);
-  const [googleKey, setGoogleKey] = useState(null);
   const [searchText, setSearchText] = useState('');
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -21,16 +21,11 @@ export default function SearchPlace() {
     });
 
     console.log(tripData);
-    
-    const apiKey = process.env.EXPO_PUBLIC_GOOGLE_MAP_KEY;
-    if (apiKey && apiKey !== 'YOUR_API_KEY') {
-      setGoogleKey(apiKey);
-    }
-  }, [tripData]);
+  }, [tripData, navigation]);
 
-  // 🔹 Yer arama (autocomplete)
+  // 🔹 Yer arama (autocomplete) - OpenStreetMap Nominatim API
   const searchPlaces = async (text) => {
-    if (!googleKey || text.length < 2) {
+    if (text.length < 2) {
       setPredictions([]);
       return;
     }
@@ -38,19 +33,36 @@ export default function SearchPlace() {
     setLoading(true);
     try {
       const response = await fetch(
-        `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
           text
-        )}&key=${googleKey}&language=tr&components=country:tr`
+        )}&format=json&limit=8&addressdetails=1&extratags=1&namedetails=1&countrycodes=tr&accept-language=tr`,
+        {
+          headers: {
+            'User-Agent': 'YolArkadasim/1.0', // Nominatim için gerekli
+          },
+        }
       );
       const data = await response.json();
 
-      if (data.predictions && Array.isArray(data.predictions)) {
-        setPredictions(data.predictions);
+      if (Array.isArray(data)) {
+        // Nominatim sonuçlarını Google Places formatına benzer şekilde dönüştür
+        const formattedPredictions = data.map((place) => ({
+          place_id: place.place_id || place.osm_id,
+          description: place.display_name,
+          structured_formatting: {
+            main_text: place.name || place.display_name?.split(',')[0] || 'Unknown',
+            secondary_text: place.display_name?.split(',').slice(1).join(',').trim() || '',
+          },
+          lat: parseFloat(place.lat),
+          lon: parseFloat(place.lon),
+          address: place.address,
+        }));
+        setPredictions(formattedPredictions);
       } else {
         setPredictions([]);
       }
     } catch (error) {
-      console.log('Google Places API hatası:', error);
+      console.log('Nominatim API hatası:', error);
       setPredictions([]);
     } finally {
       setLoading(false);
@@ -62,28 +74,36 @@ export default function SearchPlace() {
     searchPlaces(text);
   };
 
-  // 🔹 Seçilen yerin detaylarını çek
-  const fetchPlaceDetails = async (placeId) => {
+  // 🔹 Seçilen yerin detaylarını çek - OpenStreetMap Nominatim API
+  const fetchPlaceDetails = async (placeId, lat, lon) => {
     try {
+      // Reverse geocoding ile detaylı bilgi al
       const response = await fetch(
-        `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&key=${googleKey}&language=tr&fields=name,geometry,url,photos,formatted_address`
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&addressdetails=1&extratags=1&namedetails=1&accept-language=tr`,
+        {
+          headers: {
+            'User-Agent': 'YolArkadasim/1.0',
+          },
+        }
       );
-      const data = await response.json();
+      const place = await response.json();
 
-      if (data.result) {
-        const place = data.result;
-        const photoRef = place.photos?.[0]?.photo_reference || null;
-
-        const photoUrl = photoRef
-          ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photo_reference=${photoRef}&key=${googleKey}`
-          : null;
+      if (place) {
+        // OpenStreetMap URL oluştur
+        const osmUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}&zoom=15`;
 
         const details = {
-          name: place.name,
-          address: place.formatted_address,
-          coordinates: place.geometry?.location,
-          url: place.url,
-          photoUrl,
+          name: place.name || place.address?.name || place.display_name?.split(',')[0] || 'Unknown Place',
+          address: place.display_name || `${place.address?.road || ''}, ${place.address?.city || place.address?.town || place.address?.village || ''}`.trim(),
+          coordinates: {
+            lat: parseFloat(lat),
+            lon: parseFloat(lon),
+          },
+          url: osmUrl,
+          rating: null, // OpenStreetMap'te rating yok
+          totalReviews: null,
+          isOpenNow: null, // OpenStreetMap'te açılış saatleri yok
+          photoUrl: null, // OpenStreetMap'te fotoğraf yok, alternatif olarak Unsplash kullanılabilir
         };
 
         setSelectedPlace(details);
@@ -97,7 +117,7 @@ export default function SearchPlace() {
   const selectPlace = (prediction) => {
     setSearchText(prediction.description);
     setPredictions([]);
-    fetchPlaceDetails(prediction.place_id);
+    fetchPlaceDetails(prediction.place_id, prediction.lat, prediction.lon);
   };
 
   // Seçilen yeri context'e kaydet ve tarih seçimine geç
@@ -107,40 +127,22 @@ export default function SearchPlace() {
       return;
     }
 
+    console.log('📍 Yer seçildi:', selectedPlace);
+
     // Seyahat verilerini güncelle
     const updatedTripData = {
       ...tripData,
       selectedPlace: selectedPlace,
     };
     
+    console.log('💾 Context güncelleniyor:', updatedTripData);
     setTripData(updatedTripData);
     
     // Tarih seçim sayfasına geç
+    console.log('➡️ select-date sayfasına yönlendiriliyor...');
     router.push('/create-trip/select-date');
   };
 
-  // 🔹 API key yoksa bilgilendirme
-  if (!googleKey) {
-    return (
-      <View
-        style={{
-          padding: 25,
-          paddingTop: 75,
-          backgroundColor: Colors.WHITE,
-          height: '100%',
-        }}
-      >
-        <Text style={{ fontSize: 18, marginBottom: 20 }}>
-          ⚠️ Google Places API Key Gerekli
-        </Text>
-        <Text style={{ fontSize: 14, color: Colors.GRAY, marginBottom: 20 }}>
-          1. .env dosyasına EXPO_PUBLIC_GOOGLE_MAP_KEY=gerçek_anahtarınız ekleyin{'\n'}
-          2. Google Cloud Console'da Places API ve Place Details API'yi etkinleştirin{'\n'}
-          3. Sunucuyu yeniden başlatın: npm run start -- --clear
-        </Text>
-      </View>
-    );
-  }
 
   return (
     <View
@@ -189,9 +191,14 @@ export default function SearchPlace() {
                   backgroundColor: '#FFFFFF',
                 }}
               >
-                <Text style={{ fontSize: 16, color: Colors.PRIMARY }}>
-                  {item.description}
+                <Text style={{ fontSize: 16, color: Colors.PRIMARY, fontFamily: 'outfit-medium' }}>
+                  {item.structured_formatting?.main_text || item.description}
                 </Text>
+                {item.structured_formatting?.secondary_text && (
+                  <Text style={{ fontSize: 13, color: Colors.GRAY, marginTop: 4, fontFamily: 'outfit' }}>
+                    {item.structured_formatting.secondary_text}
+                  </Text>
+                )}
               </TouchableOpacity>
             )}
           />
@@ -203,51 +210,109 @@ export default function SearchPlace() {
         <View
           style={{
             marginTop: 20,
-            padding: 15,
+            borderRadius: 16,
+            overflow: 'hidden',
             borderWidth: 1,
-            borderRadius: 10,
             borderColor: Colors.GRAY,
-            backgroundColor: '#FAFAFA',
           }}
         >
-          {selectedPlace.photoUrl && (
-            <Image
-              source={{ uri: selectedPlace.photoUrl }}
-              style={{ width: '100%', height: 200, borderRadius: 10, marginBottom: 10 }}
-              resizeMode="cover"
-            />
-          )}
-          <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.PRIMARY }}>
-            {selectedPlace.name}
-          </Text>
-          <Text style={{ fontSize: 14, marginTop: 5 }}>{selectedPlace.address}</Text>
-          <Text style={{ fontSize: 12, color: 'blue', marginTop: 10 }}>
-            {selectedPlace.url}
-          </Text>
-          
-          {/* Continue Button */}
-          <TouchableOpacity
+          <View
             style={{
-              marginTop: 20,
-              padding: 15,
+              width: '100%',
+              height: 220,
               backgroundColor: Colors.PRIMARY,
-              borderRadius: 15,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'flex-end',
             }}
-            onPress={handlePlaceSelection}
           >
-            <Text style={{
-              color: Colors.WHITE,
-              fontSize: 16,
-              fontFamily: 'outfit-medium',
-              marginRight: 10,
-            }}>
-              Continue
-            </Text>
-            <Text style={{ color: Colors.WHITE, fontSize: 18 }}>→</Text>
-          </TouchableOpacity>
+            <View
+              style={{
+                padding: 15,
+                backgroundColor: 'rgba(0,0,0,0.4)',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 20,
+                  fontFamily: 'outfit-bold',
+                  color: Colors.WHITE,
+                }}
+              >
+                {selectedPlace.name}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: Colors.WHITE,
+                  marginTop: 4,
+                }}
+                numberOfLines={2}
+              >
+                {selectedPlace.address}
+              </Text>
+            </View>
+          </View>
+
+          <View style={{ padding: 16, backgroundColor: '#FAFAFA', gap: 12 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Text style={{ fontFamily: 'outfit', color: Colors.GRAY }}>
+                OpenStreetMap
+              </Text>
+            </View>
+
+            {!!selectedPlace.url && (
+              <TouchableOpacity
+                onPress={() => Linking.openURL(selectedPlace.url)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="navigate-circle" size={20} color={Colors.PRIMARY} />
+                <Text
+                  style={{
+                    fontFamily: 'outfit-medium',
+                    color: Colors.PRIMARY,
+                    textDecorationLine: 'underline',
+                  }}
+                >
+                  View in OpenStreetMap
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Continue Button */}
+            <TouchableOpacity
+              style={{
+                marginTop: 10,
+                padding: 15,
+                backgroundColor: Colors.PRIMARY,
+                borderRadius: 15,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={handlePlaceSelection}
+            >
+              <Text
+                style={{
+                  color: Colors.WHITE,
+                  fontSize: 16,
+                  fontFamily: 'outfit-medium',
+                  marginRight: 10,
+                }}
+              >
+                Continue
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color={Colors.WHITE} />
+            </TouchableOpacity>
+          </View>
         </View>
       )}
     </View>

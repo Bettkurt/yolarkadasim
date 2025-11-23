@@ -1,11 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import { useContext } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '../../constants/Colors';
+import { CreateTripContext, defaultTripData } from '../../context/CreateTripContext';
 
 export default function StartNewTripCard() {
+   const router = useRouter();
+   const { setTripData } = useContext(CreateTripContext);
 
-   const router=useRouter();
+   const handleStartNewTrip = () => {
+     // Context'i temizle - yeni seyahat için
+     setTripData(defaultTripData);
+     router.push('/create-trip/search-place');
+   };
 
   return (
     <View 
@@ -33,7 +41,7 @@ export default function StartNewTripCard() {
     Looks like its time to plan a new travel experinece! Get Started below
  </Text>
  <TouchableOpacity 
- onPress={()=>router.push('/create-trip/search-place')}
+ onPress={handleStartNewTrip}
  style ={{
     padding:15,
     backgroundColor:Colors.PRIMARY,
